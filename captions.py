@@ -114,8 +114,9 @@ class Recognizer:
             return []
         if self.engine is None:
             # Explicit diagnostic only. This label is never an ASR result.
-            return [Cue(left + 700, min(right, left + 2700), "DEMO   TinyASR VLC")
-                    ] if right - left > 800 else []
+            if right - left <= 800:
+                return []
+            return [Cue(left + 700, min(right, left + 2700), "DEMO   TinyASR VLC")]
         words = list(owned(self.infer(pcm, self.engine), lo, left, right,
                            self.subtitles.Word))
         result = []
@@ -159,8 +160,7 @@ class Timeline:
             self.cache.move_to_end(key)
             for cue in self.cache[key]:
                 # Suppress the same boundary word if ASR jitter moved its midpoint.
-                if (result and cue.start - result[-1].end < 150
-                        and cue.start == key[1] and result[-1].end == key[1]):
+                if result and cue.start == result[-1].end == key[1]:
                     words = cue.text.split()
                     if words and lettering(words[0]) == lettering(result[-1].text.split()[-1]):
                         if len(words) == 1:

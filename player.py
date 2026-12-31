@@ -133,12 +133,13 @@ def supervise(player, worker, timeline, directory, media, verbose):
         seq, index, ms, rate, state = read_clock(clock, allowed)
         worker.poll(timeline)
         keys = [] if index is None else timeline.plan(index, ms, rate, media[index][1])
-        if worker.job and worker.job not in keys:
+        # On a backwards seek a future job can still be in range. Give
+        # priority to the earliest missing window at the new playhead.
+        missing = next((key for key in keys if key not in timeline.cache), None)
+        if worker.job and worker.job != missing:
             worker.close()
-        if keys and worker.job is None:
-            missing = next((key for key in keys if key not in timeline.cache), None)
-            if missing is not None:
-                worker.start(missing)
+        if missing is not None and worker.job is None:
+            worker.start(missing)
         # Keep the preceding core for deterministic deduplication at crossings.
         if keys and keys[0][1] >= CORE:
             keys.insert(0, (index, keys[0][1]-CORE))
@@ -152,6 +153,8 @@ def supervise(player, worker, timeline, directory, media, verbose):
             print(f"media={index} state={state} ms={ms} rate={rate:g} "
                   f"cues={len(cues)} job={worker.job}", flush=True)
             previous = signature
+    if stamp is None and player.returncode == 0:
+        raise RuntimeError("VLC exited without starting the Lua interface")
     return player.returncode
 
 

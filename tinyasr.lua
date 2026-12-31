@@ -2,6 +2,8 @@
 local root = assert(os.getenv("TINYASR_SESSION")) .. "/"
 local channel, shown, last_uri, last_draw = nil, "", nil, 0
 local sequence = 0
+local sample, sampled_at, previous_state, previous_rate
+
 
 local function clear()
     if channel and shown ~= "" then pcall(vlc.osd.channel_clear, channel) end
@@ -49,9 +51,18 @@ local function tick()
     if uri ~= last_uri then
         clear()
         sequence, last_uri, channel = sequence + 1, uri, nil
+        sample = nil
     end
     local ms = input and math.max(0, math.floor((vlc.var.get(input, "time") or 0)/1000)) or 0
     local rate = input and vlc.var.get(input, "rate") or 1
+    -- VLC 3 may refresh input time only every few hundred milliseconds.
+    -- Interpolate briefly between samples and always re-anchor on changes.
+    local wall = vlc.misc.mdate()
+    if sample ~= ms or previous_state ~= state or previous_rate ~= rate then
+        sample, sampled_at, previous_state, previous_rate = ms, wall, state, rate
+    elseif state == "playing" and ms > 0 then
+        ms = ms + math.floor(math.min(250000, wall - sampled_at) * rate / 1000)
+    end
     local file = assert(io.open(root .. "next", "wb"))
     file:write(sequence, "\n", ms, "\n", rate, "\n", state, "\n", uri, "\n")
     file:close()
@@ -65,5 +76,5 @@ while true do
         clear()
         vlc.msg.err("TinyASR: " .. tostring(err))
     end
-    vlc.misc.mwait(vlc.misc.mdate() + 50000)
+    if not pcall(vlc.misc.mwait, vlc.misc.mdate() + 50000) then break end
 end
