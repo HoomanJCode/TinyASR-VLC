@@ -61,6 +61,11 @@ def lettering(text):
                    and not unicodedata.category(c).startswith("P")).lower()
 
 
+def vocabulary(text):
+    # Preserve interior punctuation (e.g. decimals and contractions).
+    return [word.rstrip(".,!?;:،؛؟。！？，").lower() for word in text.split()]
+
+
 def corrected(cue, correct):
     """A trusted local callback may adjust punctuation/case, never timing."""
     if correct is None:
@@ -70,8 +75,7 @@ def corrected(cue, correct):
         if (isinstance(proposal, str) and proposal.strip()
                 and len(proposal) <= len(cue.text) + 10
                 and all(c.isprintable() or c in "\n\u200c" for c in proposal)
-                and [lettering(w) for w in proposal.split()] ==
-                    [lettering(w) for w in cue.text.split()]):
+                and vocabulary(proposal) == vocabulary(cue.text)):
             return Cue(cue.start, cue.end, proposal.strip())
     except Exception:
         pass
@@ -141,6 +145,8 @@ class Timeline:
         return min(36000, max(12000, round((CORE + 3*self.cost_ms) * rate)))
 
     def plan(self, path, now, rate, duration):
+        if now >= duration:
+            return []
         start = now // CORE * CORE
         stop = min(duration, now + self.horizon(rate))
         return [(path, t) for t in range(start, stop, CORE)]
