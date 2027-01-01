@@ -5,11 +5,16 @@ A Lua interface running inside VLC displays the current cue at the bottom
 of the picture. A Python worker decodes upcoming audio with FFmpeg and
 calls TinyASR on the CPU. The playback clock comes from VLC.
 
+**Access requirement.** The playback demo below works with this repository
+and local system tools. Speech recognition also requires access to the
+private TinyASR-Subtitles wrapper. Without it, the setup commands for
+recognition and the native smoke test cannot run.
+
 **Experimental Linux MVP.** Launch through `player.py`. This is a VLC Lua
 **interface** with a companion process. It does not install a compiled
 module or a View-menu extension. Captions are an on-screen display (OSD)
 overlay, so VLC's subtitle track menu, subtitle delay, saving and subtitle
-styling do not control them. For offline SRT or WebVTT, use
+styling do not control them. For offline SRT or WebVTT, see the private
 [TinyASR-Subtitles](https://github.com/HoomanJCode/TinyASR-Subtitles).
 
 ## Check playback first
@@ -30,8 +35,8 @@ fixed diagnostic label. It never loads an ASR model.
 
 ## Enable local recognition
 
-Access to the two private dependency repositories is required. In a fresh
-workspace, starting inside TinyASR-VLC, use the reference revisions below.
+If you have access to TinyASR-Subtitles, start inside TinyASR-VLC in a
+fresh workspace and use the reference revisions below.
 The setup step needs Git, Bash, Rust/Cargo (tested with 1.93.1), a C
 compiler, gzip and sha256sum. Review the dependency scripts before running.
 Setup downloads native source and model packs. This repository ships neither.
@@ -44,7 +49,7 @@ python3 ../TinyASR-Subtitles/subtitles.py --list-languages
 python3 player.py --languages fa,en --verbose "/path/to/interview.mkv"
 ```
 
-The dependency setup uses
+The dependency setup uses the public
 [TinyASR-Switch at c5cfb21](https://github.com/HoomanJCode/TinyASR-Switch/commit/c5cfb217a3ce127cff7d2f58b6c14a817aecadf1).
 For existing installations use `--subtitles-root /path/to/TinyASR-Subtitles`
 and `--engine-root /path/to/TinyASR-Switch`. The latter should contain the
@@ -147,3 +152,13 @@ matching media index, nonzero cue count and advancing time. A missing Lua
 heartbeat usually means the VLC build lacks Lua or cannot see the temporary
 XDG data directory. Audio-only playback lacks a video output for the OSD.
 Close the launched VLC instance or interrupt the launcher to end the session.
+
+## Dependencies and licensing
+
+The public [TinyASR engine and model files at the pinned revision](https://github.com/dkaraush/tinyasr/blob/c2e03f26442ab2e4b9e14c3919a85eede2f86d84/README.md#license)
+are listed by upstream under [Apache 2.0](https://github.com/dkaraush/tinyasr/blob/c2e03f26442ab2e4b9e14c3919a85eede2f86d84/LICENSE).
+[TinyASR-Switch's attribution notes](https://github.com/HoomanJCode/TinyASR-Switch/blob/c5cfb217a3ce127cff7d2f58b6c14a817aecadf1/README.md#dependencies-and-attribution)
+identify Silero VAD as MIT-licensed. The two Python wrappers list license
+selection as pending at the referenced revisions. Their source, the engine
+and model weights are separate dependencies. TinyASR-VLC has no separate
+license file at present.
