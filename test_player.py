@@ -102,6 +102,19 @@ class MediaTests(unittest.TestCase):
         self.assertLess(max(onsets)-min(onsets), 5)
         self.assertAlmostEqual(onsets[0], 6800, delta=120)
 
+    def test_mp4_nonzero_container_origin(self):
+        target = self.folder / "nonzero.mp4"
+        subprocess.run(["ffmpeg", "-v", "error", "-i", str(self.video), "-map", "0:v",
+                        "-map", "0:a:1", "-c:v", "mpeg4", "-c:a", "aac",
+                        "-output_ts_offset", "2", str(target)], check=True)
+        origin = subprocess.check_output(["ffprobe", "-v", "error", "-show_entries",
+                                          "format=start_time", "-of", "csv=p=0", str(target)])
+        self.assertAlmostEqual(float(origin), 2, delta=.05)
+        for lo in (0, 4500, 6700):
+            pcm = decode(target, 0, lo, 9000)
+            onset = lo + next(i for i, v in enumerate(pcm) if abs(v) > .01) / 16
+            self.assertAlmostEqual(onset, 6800, delta=120)
+
     @unittest.skipUnless(os.getenv("SWITCH_ROOT"), "requires both private Python wrappers")
     def test_wrapper_contract(self):
         # Use actual transcribe_audio and make_cues. Stub ONLY the native model.
