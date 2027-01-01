@@ -213,12 +213,12 @@ def main(argv=None):
     parser.add_argument("--corrector", type=Path, help="Trusted local Python correct(text) hook")
     parser.add_argument("--verbose", action="store_true")
     parser.add_argument("--demo", action="store_true", help="Diagnostic labels only, no recognition")
-    parser.add_argument("--headless", type=Path, metavar="NEW_YUV", help="Short demo test only")
+    parser.add_argument("--headless", type=Path, metavar="NEW_YUV", help="Short diagnostic capture only")
     args = parser.parse_args(argv)
     if args.track < 0 or args.threads < 1:
         parser.error("Use a nonnegative track and at least one thread")
-    if args.headless and (not args.demo or args.headless.exists()):
-        parser.error("--headless requires --demo and a new output path")
+    if args.headless and args.headless.exists():
+        parser.error("--headless requires a new output path")
     if not args.demo and not (args.subtitles_root / "subtitles.py").is_file():
         parser.error("Install TinyASR-Subtitles or set --subtitles-root (see README)")
     if args.demo and args.corrector:
