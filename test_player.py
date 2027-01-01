@@ -7,7 +7,7 @@ import sys
 import tempfile
 import time
 import unittest
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 from captions import CORE, Cue, Recognizer, Timeline, corrected, decode, duration_ms, owned
 from player import ROOT, Worker, read_clock, schedule
@@ -58,6 +58,19 @@ class TimelineTests(unittest.TestCase):
                                ("file://host/a%20b", None), ("https://host/a", None)]:
                 clock.write_text("3\n3100\n1.5\npaused\n" + uri + "\n")
                 self.assertEqual(read_clock(clock, {"/a b": 0}), (3, index, 3100, 1.5, "paused"))
+
+    def test_retry_audible_empty_window_only_once(self):
+        r = Recognizer(dict(track=0, demo=True))
+        r.engine = object()
+        r.subtitles = Mock()
+        r.subtitles.make_cues.return_value = []
+        r.infer = Mock(return_value=[])
+        with patch("captions.decode", return_value=[0.1]*144000):
+            r.window("fixture", 6000, 20000)
+        self.assertEqual([len(c.args[0]) for c in r.infer.call_args_list], [144000, 96000])
+        with patch("captions.decode", return_value=[0.0]*144000):
+            r.window("fixture", 6000, 20000)
+        self.assertEqual(r.infer.call_count, 3)
 
     def test_worker_cancellation(self):
         with tempfile.TemporaryDirectory() as tmp:

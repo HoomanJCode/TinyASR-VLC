@@ -123,6 +123,13 @@ class Recognizer:
             return [Cue(left + 700, min(right, left + 2700), "DEMO   TinyASR VLC")]
         words = list(owned(self.infer(pcm, self.engine), lo, left, right,
                            self.subtitles.Word))
+        # Context from an adjacent phrase can suppress all words in a
+        # speech-bearing core. Retry once without padding, never merge drafts.
+        if not words and (lo != left or hi != right):
+            core = pcm[(left-lo)*RATE//1000:(right-lo)*RATE//1000]
+            if sum(abs(sample) > .01 for sample in core) >= RATE // 5:
+                words = list(owned(self.infer(core, self.engine), left, left, right,
+                                   self.subtitles.Word))
         result = []
         for c in self.subtitles.make_cues(words, right / 1000, width=42):
             cue = Cue(max(left, c.start_ms), min(right, c.end_ms), c.text)
