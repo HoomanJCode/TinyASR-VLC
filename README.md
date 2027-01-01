@@ -32,7 +32,7 @@ fixed diagnostic label. It never loads an ASR model.
 
 Access to the two private dependency repositories is required. In a fresh
 workspace, starting inside TinyASR-VLC, use the reference revisions below.
-The setup step needs Git, Bash, Rust/Cargo with Rust 2024 support, a C
+The setup step needs Git, Bash, Rust/Cargo (tested with 1.93.1), a C
 compiler, gzip and sha256sum. Review the dependency scripts before running.
 Setup downloads native source and model packs. This repository ships neither.
 
@@ -72,7 +72,10 @@ DVD navigation and live sources are outside this MVP.
    side. It normalizes the container clock, shifts timestamps into window
    coordinates and resamples to mono 16 kHz PCM with gap compensation.
    Words belong to the block containing their midpoint. The wrapper groups
-   them into cues. A repeated word touching an adjacent boundary is suppressed.
+   them into cues. When no words survive and there are at least 200 ms
+   worth of samples above 1% amplitude, the worker retries once without
+   neighboring context. This extra inference costs time and can still miss
+   speech. A repeated word touching an adjacent boundary is suppressed.
 3. The worker targets 12–36 seconds ahead using playback rate and smoothed
    window cost, rounded up to whole blocks plus context. It caches up to 96
    finalized blocks, including silence, across the listed files. During a
@@ -118,10 +121,26 @@ permissions, so use only reviewed offline code. Slow hooks consume lookahead.
 
 ## Verification and troubleshooting
 
-See [test evidence and reproduction](VERIFICATION.md). Actual VLC rendering,
-transport and FFmpeg alignment were checked with synthetic media. The real
-Python wrappers ran against a stub decoder. **Native model recognition and
-desktop GUI operation have not been verified here.**
+The [native smoke test](VERIFICATION.md#native-english-and-persian-smoke-test)
+ran the English/Persian model through the launcher and VLC 3.0.24 on Linux.
+It checked the rendered captions, lookahead and seeks on generated speech.
+The decoder missed some speech and made English and Persian word errors.
+Desktop GUI operation remains unverified. Rust 1.85.1 failed to compile
+the pinned CPU kernels. Use the tested 1.93.1 toolchain for setup.
+
+To reproduce after installing the models, eSpeak NG and VLC 3 with the
+YUV output and oldrc interface, run the following from this repository.
+Adjust the engine path if setup used a sibling checkout.
+
+```bash
+python3 test_native.py --subtitles-root ../TinyASR-Subtitles \
+  --engine-root ../TinyASR-Subtitles/.deps/TinyASR-Switch
+```
+
+The diagnostic `--headless NEW_YUV` option also works without `--demo`.
+It writes raw video frames to a new local file. Limit this to small
+test clips of at most 30 seconds total. Captures can be very large and
+contain video content as well as recognized captions.
 
 If VLC opens without captions, run the demo with `--verbose`. Check for a
 matching media index, nonzero cue count and advancing time. A missing Lua
